@@ -1,0 +1,43 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: cleanup
+spec:
+  params:
+    - name: path
+      type: string
+      default: /workspace/source
+  workspaces:
+    - name: source
+  steps:
+    - name: clean-workspace
+      image: alpine:3.19
+      script: |
+        #!/bin/sh
+        set -e
+        echo "Cleaning temporary artifacts in $(workspaces.source.path)..."
+        rm -rf "$(workspaces.source.path)/__pycache__" \
+               "$(workspaces.source.path)/.pytest_cache" \
+               "$(workspaces.source.path)/*.egg-info"
+        echo "Cleanup completed."
+---
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: nose-test
+spec:
+  params:
+    - name: args
+      type: string
+      default: "-v"
+  workspaces:
+    - name: source
+  steps:
+    - name: run-tests
+      image: python:3.11-slim
+      workingDir: $(workspaces.source.path)
+      script: |
+        #!/bin/sh
+        set -e
+        pip install --no-cache-dir -r requirements.txt pytest
+        pytest $(params.args) tests
